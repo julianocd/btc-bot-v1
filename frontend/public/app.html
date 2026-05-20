@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BTC Bot V1</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#0b1020;color:#e8edf6;margin:0;padding:24px}
+    .wrap{max-width:900px;margin:0 auto}.card{background:#141b31;border:1px solid #26304f;border-radius:12px;padding:20px;margin-bottom:16px}
+    input,button{padding:10px 12px;border-radius:8px;border:1px solid #3d4b77}input{background:#0f1630;color:#fff;width:100%;margin-top:8px;margin-bottom:12px}
+    button{background:#2f6df6;color:#fff;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.muted{color:#9fb0d6}pre{white-space:pre-wrap;word-break:break-word;background:#0f1630;padding:12px;border-radius:8px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="loginCard">
+      <h1>BTC Bot V1</h1>
+      <p class="muted">Login default: admin@example.com / change-me</p>
+      <label>Email<input id="email" value="admin@example.com" /></label>
+      <label>Password<input id="password" type="password" value="change-me" /></label>
+      <button id="loginBtn">Login</button>
+      <p id="loginMsg"></p>
+    </div>
+    <div class="card" id="dashCard" style="display:none">
+      <div class="grid"><div><strong>Symbol</strong><div id="symbol">-</div></div><div><strong>Last Price</strong><div id="lastPrice">-</div></div><div><strong>24h Change</strong><div id="priceChange">-</div></div><div><strong>Bias</strong><div id="bias">-</div></div></div>
+      <hr style="border-color:#26304f;margin:16px 0" />
+      <div class="grid"><div><strong>Entry</strong><div id="entry">-</div></div><div><strong>Stop</strong><div id="stop">-</div></div><div><strong>Target</strong><div id="target">-</div></div><div><strong>RR</strong><div id="rr">-</div></div></div>
+      <p id="note" class="muted"></p>
+      <button id="refreshBtn">Refresh snapshot</button>
+      <button id="orderBtn">Send test BUY order</button>
+      <pre id="output"></pre>
+    </div>
+  </div>
+  <script>
+    const api='http://localhost:8787'; const $=id=>document.getElementById(id);
+    async function login(){const res=await fetch(`${api}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({email:$('email').value,password:$('password').value})});const data=await res.json();if(!res.ok) throw new Error(data.error||'Login failed');$('loginCard').style.display='none';$('dashCard').style.display='block';await loadSnapshot();}
+    async function loadSnapshot(){const res=await fetch(`${api}/market/snapshot`,{credentials:'include'});const data=await res.json();if(!res.ok) throw new Error(data.error||'Snapshot failed');$('symbol').textContent=data.ticker.symbol;$('lastPrice').textContent=data.ticker.lastPrice;$('priceChange').textContent=`${data.ticker.priceChangePercent}%`;$('bias').textContent=data.signal.bias;$('entry').textContent=data.signal.entry??'-';$('stop').textContent=data.signal.stopLoss??'-';$('target').textContent=data.signal.takeProfit??'-';$('rr').textContent=data.signal.riskReward??'-';$('note').textContent=data.signal.note;$('output').textContent=JSON.stringify(data,null,2);}
+    async function sendTestOrder(){const res=await fetch(`${api}/trade/test-order`,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',body:JSON.stringify({side:'BUY',quantity:'0.001'})});const data=await res.json();$('output').textContent=JSON.stringify(data,null,2);if(!res.ok) throw new Error(data.error||'Order test failed');}
+    $('loginBtn').addEventListener('click',()=>login().catch(err=>$('loginMsg').textContent=err.message));
+    $('refreshBtn').addEventListener('click',()=>loadSnapshot().catch(err=>$('output').textContent=err.message));
+    $('orderBtn').addEventListener('click',()=>sendTestOrder().catch(err=>$('output').textContent=err.message));
+  </script>
+</body>
+</html>
